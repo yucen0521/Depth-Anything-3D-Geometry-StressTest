@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C.svg)](https://pytorch.org/)
 [![NumPy](https://img.shields.io/badge/NumPy-Vectorized%20Pipeline-013243.svg)](https://numpy.org/)
-[![Topic](https://img.shields.io/badge/3D%20Vision-Depth%20Anything%20Stress%20Test-brightgreen.svg)](https://github.com/)
+[![3D Vision](https://img.shields.io/badge/3D%20Vision-Depth%20Anything%20Stress%20Test-brightgreen.svg)](https://github.com/)
 
 An end-to-end 3D geometric profiling and stress-testing framework designed to evaluate the physical geometric consistency of SOTA 2D Monocular Depth Estimation (MDE) foundation models (e.g., *Depth Anything*, CVPR 2024).
 
@@ -32,7 +32,7 @@ Expanding and eliminating homogeneous scaling yields:
 $$x = f_x \frac{X}{Z} + c_x, \quad y = f_y \frac{Y}{Z} + c_y$$
 
 ### 2. Inverse Back-Projection Equations
-By inverting the projection relations, each pixel $(x, y)$ associated with metric depth $Z$ is mapped into 3D metric space:
+By inverting the perspective projection equations, each pixel $(x, y)$ associated with metric depth $Z$ is mapped into 3D metric space:
 
 $$X = \frac{x - c_x}{f_x} \cdot Z, \quad Y = \frac{y - c_y}{f_y} \cdot Z$$
 
