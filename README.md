@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C.svg)](https://pytorch.org/)
 [![NumPy](https://img.shields.io/badge/NumPy-Vectorized%20Pipeline-013243.svg)](https://numpy.org/)
-[![3D Vision](https://img.shields.io/badge/3D%20Vision-Depth%20Anything%20Stress%20Test-brightgreen.svg)](https://github.com/)
+[![Topic](https://img.shields.io/badge/3D%20Vision-Depth%20Anything%20Stress%20Test-brightgreen.svg)](https://github.com/)
 
 An end-to-end 3D geometric profiling and stress-testing framework designed to evaluate the physical geometric consistency of SOTA 2D Monocular Depth Estimation (MDE) foundation models (e.g., *Depth Anything*, CVPR 2024).
 
@@ -32,7 +32,7 @@ Expanding and eliminating homogeneous scaling yields:
 $$x = f_x \frac{X}{Z} + c_x, \quad y = f_y \frac{Y}{Z} + c_y$$
 
 ### 2. Inverse Back-Projection Equations
-By inverting the perspective projection equations, each pixel $(x, y)$ associated with metric depth $Z$ is mapped into 3D metric space:
+By inverting the projection relations, each pixel $(x, y)$ associated with metric depth $Z$ is mapped into 3D metric space:
 
 $$X = \frac{x - c_x}{f_x} \cdot Z, \quad Y = \frac{y - c_y}{f_y} \cdot Z$$
 
@@ -45,35 +45,55 @@ u, v = np.meshgrid(np.arange(W), np.arange(H))
 X = (u - cx) * Z / fx
 Y = (v - cy) * Z / fy
 points_3d = np.stack((X, Y, Z), axis=-1)
-
-## 🔬 Experimental Diagnostics & Stress-Testing
-
-### 1. Baseline Benchmark: Standard Indoor Environment (Lambertian)
-To eliminate intrinsic calibration bias and verify back-projection mathematical correctness, the framework was first evaluated on a standard office environment with diffuse (Lambertian) surfaces.
-
-<h4>[Figure 1] 2D Relative Depth Prediction</h4>
-<img src="assets/lab_2d_prediction.png" alt="Lab 2D Prediction" width="100%" />
-
-<h4>[Figure 2] 3D Geometric Diagnostic & Profile (BEV + Slicing Line)</h4>
-<img src="assets/lab_3d_diagnostic.png" alt="Lab 3D Diagnostic" width="100%" />
-
-* **Validation:** The horizontal slicing profile confirms that the reconstructed 3D point cloud accurately reproduces realistic physical desk partitions, chairs, and corridor geometry without severe spatial tearing.
+```
 
 ---
 
-### 2. Stress-Testing: Non-Lambertian Mirror Reflection
-A real-world stress test was conducted on a scene featuring a continuous vertical marble wall and a large flat mirror.
+## 🧪 Experiment 1 — Baseline Validation (Lambertian Lab Scene)
 
-<h4>[Figure 3] 2D Relative Depth Prediction (Mirror Scene)</h4>
-<img src="assets/mirror_2d_prediction.png" alt="Mirror 2D Prediction" width="100%" />
+As a control baseline, a standard indoor lab scene (office chairs, partitions, corridor — all Lambertian, non-reflective surfaces) was used to validate the correctness of the hand-written back-projection algorithm.
 
-<h4>[Figure 4] 3D Geometric Diagnostic & Stress-Test Profile (Mirror Collapse)</h4>
-<img src="assets/mirror_3d_diagnostic.png" alt="Mirror 3D Diagnostic" width="100%" />
+### 2D Prediction
+![Lab Scene — Original vs Depth Anything Prediction](assets/lab_2d_prediction.png)
 
-#### ⚠️ Quantified Failure Modes:
-1. **Mirror Space Collapse (Tunneling Effect):**
-   * *Observation:* At the mirror boundary, reconstructed geometry abruptly plunges from the wall baseline ($Z \approx 1.0\text{ m}$) down to **$Z \approx 2.95\text{ m}$**, creating an artificial 2-meter deep cavity.
-   * *Root Cause:* The model lacks physical interface constraints, misinterpreting virtual specular reflection features as passable free space.
-2. **Semantic Prior vs. Geometric Continuity (Floating Cliff Effect):**
-   * *Observation:* In the center of the collapsed tunnel ($X \in [-0.03, 0.04]$), the human reflection sharply pulls forward to **$Z \approx 1.15\text{ m}$**, forming an isolated plateau with near 90-degree vertical drop-offs.
-   * *Root Cause:* DINOv2 feature alignment enforces strong human semantic priors, misplacing the reflection as a foreground subject without 3D geometric continuity constraints.
+### 3D Geometric Diagnostic (BEV + Depth Profile)
+![Lab Scene — 3D Diagnostic: BEV and Depth Profile](assets/lab_3d_diagnostic.png)
+
+**Observation:** As shown in Panel 3 (2D depth profile), when the cross-section sampling line cuts across the full image width, the back-projection algorithm reconstructs a highly accurate, physically plausible spatial layout — confirming the correctness of the vectorized pipeline itself.
+
+---
+
+## 🧪 Experiment 2 — Stress Test (Non-Lambertian Mirror Scene)
+
+To expose the model's true geometric limitations, a real photo was captured of a mirror selfie in a restroom at NSYSU's EE building, containing a flat vertical marble wall, a large glass mirror surface, and the complex virtual image reflected in the mirror.
+
+### 2D Prediction
+![Mirror Scene — Original vs Depth Anything Prediction](assets/mirror_2d_prediction.png)
+
+### 3D Geometric Diagnostic (BEV + Depth Profile)
+![Mirror Scene — 3D Diagnostic: BEV and Depth Profile](assets/mirror_3d_diagnostic.png)
+
+**Failure Mode A — Mirror-Space Collapse ("Tunnel Effect"):**
+In physical reality, the marble wall and the mirror surface form one continuous, flat vertical plane. However, while the left/right real walls stabilize around Z ≈ 1.0 m, the reconstructed trajectory collapses catastrophically the moment it enters the mirror boundary — plunging to Z ≈ 2.25 m on the left virtual-image side and Z ≈ 2.95 m on the right, carving out a ~2.0 m deep 3D "tunnel" that does not exist in reality. This demonstrates that the model relies purely on 2D texture cues and is entirely blind to the presence of a non-Lambertian glass interface — it treats the reflected corridor as real, traversable space.
+
+**Failure Mode B — Semantic-Prior-Induced Floating Subject:**
+At the center of the collapsed tunnel (around the mirrored person/phone region), the depth trajectory suddenly snaps back up to Z ≈ 1.15 m, forming an isolated, steep geometric "plateau" with near-90° cliffs on both sides. This reveals the model's core blind spot: strong 2D semantic priors (from DINOv2-aligned features) correctly identify "person + phone" as a semantic foreground object, but in the absence of any 3D continuity constraint, this forces the mirror-reflected person — which is physically flat against the wall — to be reconstructed as a "ghost" floating in mid-air at the center of a 2-meter-deep canyon.
+
+---
+
+## 🔍 Key Findings
+
+| Scene Type | Surface | 2D Semantic Quality | 3D Geometric Fidelity |
+|---|---|---|---|
+| Lab (baseline) | Lambertian | High | High — matches physical layout |
+| Restroom mirror | Non-Lambertian (glass) | High (sharp edges) | **Fails catastrophically** — up to ~2 m false depth collapse |
+
+**Conclusion:** Monocular depth foundation models trained purely on 2D semantic alignment cannot reliably recover true 3D structure. They are well-suited to scale-agnostic applications (bokeh, background matting, coarse AR occlusion), but are **unsafe for navigation-critical use cases** (drones, autonomous driving, robot vacuums) in environments containing mirrors, glass doors, or highly reflective flooring, where virtual images may be misidentified as real obstacles or false traversable paths. Robust deployment requires camera calibration plus fusion with active sensors (LiDAR, structured light) for true multi-modal geometric grounding.
+
+---
+
+## 📖 Reference
+
+Yang, L., Kang, B., Huang, Z., Xu, X., Feng, J., & Zhao, H. (2024). *Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data.* CVPR 2024.
+
+Full analysis and derivations: see `report.pdf` in this repository.
