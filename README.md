@@ -45,3 +45,35 @@ u, v = np.meshgrid(np.arange(W), np.arange(H))
 X = (u - cx) * Z / fx
 Y = (v - cy) * Z / fy
 points_3d = np.stack((X, Y, Z), axis=-1)
+
+## 🔬 Experimental Diagnostics & Stress-Testing
+
+### 1. Baseline Benchmark: Standard Indoor Environment (Lambertian)
+To eliminate intrinsic calibration bias and verify back-projection mathematical correctness, the framework was first evaluated on a standard office environment with diffuse (Lambertian) surfaces.
+
+<h4>[Figure 1] 2D Relative Depth Prediction</h4>
+<img src="assets/lab_2d_prediction.png" alt="Lab 2D Prediction" width="100%" />
+
+<h4>[Figure 2] 3D Geometric Diagnostic & Profile (BEV + Slicing Line)</h4>
+<img src="assets/lab_3d_diagnostic.png" alt="Lab 3D Diagnostic" width="100%" />
+
+* **Validation:** The horizontal slicing profile confirms that the reconstructed 3D point cloud accurately reproduces realistic physical desk partitions, chairs, and corridor geometry without severe spatial tearing.
+
+---
+
+### 2. Stress-Testing: Non-Lambertian Mirror Reflection
+A real-world stress test was conducted on a scene featuring a continuous vertical marble wall and a large flat mirror.
+
+<h4>[Figure 3] 2D Relative Depth Prediction (Mirror Scene)</h4>
+<img src="assets/mirror_2d_prediction.png" alt="Mirror 2D Prediction" width="100%" />
+
+<h4>[Figure 4] 3D Geometric Diagnostic & Stress-Test Profile (Mirror Collapse)</h4>
+<img src="assets/mirror_3d_diagnostic.png" alt="Mirror 3D Diagnostic" width="100%" />
+
+#### ⚠️ Quantified Failure Modes:
+1. **Mirror Space Collapse (Tunneling Effect):**
+   * *Observation:* At the mirror boundary, reconstructed geometry abruptly plunges from the wall baseline ($Z \approx 1.0\text{ m}$) down to **$Z \approx 2.95\text{ m}$**, creating an artificial 2-meter deep cavity.
+   * *Root Cause:* The model lacks physical interface constraints, misinterpreting virtual specular reflection features as passable free space.
+2. **Semantic Prior vs. Geometric Continuity (Floating Cliff Effect):**
+   * *Observation:* In the center of the collapsed tunnel ($X \in [-0.03, 0.04]$), the human reflection sharply pulls forward to **$Z \approx 1.15\text{ m}$**, forming an isolated plateau with near 90-degree vertical drop-offs.
+   * *Root Cause:* DINOv2 feature alignment enforces strong human semantic priors, misplacing the reflection as a foreground subject without 3D geometric continuity constraints.
